@@ -3,6 +3,8 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import errors, types
 
+import profile_manager
+
 PRIMARY_MODEL = "gemini-3.5-flash-lite"
 FALLBACK_MODEL = "gemini-3.1-flash-lite"
 MAX_HISTORY = 20
@@ -30,15 +32,16 @@ client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 conversation_history = []
 
 #צריך לחבר לפרופיל של המשתמש
-def get_profile_summary() -> str:
+def get_profile_summary() -> dict:
     """מחזירה את הפרטים הידועים על המשתמש."""
     print("Tool called: get_profile_summary")
-    return "קופת חולים: כללית"
+    return profile_manager.get_safe_profile_summary()
 
 #צריך לחבר שמירה של מידע על המשתמש
 def save_profile_field(key: str, value: str) -> str:
     """שומרת פרט חדש בפרופיל המשתמש."""
     print(f"Tool called: save_profile_field({key}, {value})")
+    profile_manager.update_profile_field(str, str)
     return f"נשמר בהצלחה: {key} = {value}"
 
 config = types.GenerateContentConfig(
@@ -83,5 +86,5 @@ def ask_gemini(message: str) -> str:
 
 
 if __name__ == "__main__":
-    print(send_message("gemini-3.1-flash-lite", "מספר המזל שלי הוא 73"))
-    print(send_message("gemini-3.5-flash-lite", "מה מספר המזל שלי?"))
+    print(save_profile_field("city", "אשקלון"))
+    print(get_profile_summary())
