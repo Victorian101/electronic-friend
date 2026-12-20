@@ -25,23 +25,33 @@ SYSTEM_PROMPT = """
 
 4. שאלות סגורות ואישור: העדף ניסוח שאלות שהמשתמש יכול לענות
 עליהן ב'כן' או 'לא'.
+
+5. שמירת מידע בפרופיל:
+בעת שימוש בכלי save_profile_field השתמש אך ורק בשמות
+השדות הבאים באנגלית:
+
+- name עבור שם המשתמש.
+- city עבור עיר מגורים.
+- health_fund עבור קופת חולים.
+- preferred_language עבור שפה מועדפת.
+
+אין להמציא שמות שדות נוספים.
+אין לאשר למשתמש שמידע נשמר לפני שהכלי החזיר אישור הצלחה.
 """
 
 load_dotenv()
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 conversation_history = []
 
-#צריך לחבר לפרופיל של המשתמש
 def get_profile_summary() -> dict:
     """מחזירה את הפרטים הידועים על המשתמש."""
     print("Tool called: get_profile_summary")
     return profile_manager.get_safe_profile_summary()
 
-#צריך לחבר שמירה של מידע על המשתמש
 def save_profile_field(key: str, value: str) -> str:
     """שומרת פרט חדש בפרופיל המשתמש."""
     print(f"Tool called: save_profile_field({key}, {value})")
-    profile_manager.update_profile_field(str, str)
+    profile_manager.update_profile_field(key, value)
     return f"נשמר בהצלחה: {key} = {value}"
 
 config = types.GenerateContentConfig(
@@ -86,5 +96,6 @@ def ask_gemini(message: str) -> str:
 
 
 if __name__ == "__main__":
-    print(save_profile_field("city", "אשקלון"))
-    print(get_profile_summary())
+    print(ask_gemini("עברתי לגור בחיפה"))
+    print(ask_gemini("מעכשיו אני מתגורר בתל אביב"))
+    print(ask_gemini("הכתובת החדשה שלי היא בעיר אשקלון"))
