@@ -12,6 +12,7 @@ if sys.platform == "win32":
     app = FastAPI()
     app.mount("/static", StaticFiles(directory="static"), name="static")
 
+
 @app.get("/")
 async def index():
     return FileResponse("static/index.html")
@@ -20,7 +21,13 @@ async def index():
 async def websocket_endpoint(ws: WebSocket):
     await ws.accept()
     # 1. שלחו ללקוח את מצב הפרופיל ההתחלתי להצגה על המסך
-    print(agent_core.get_profile_summary())
+    try:
+        while True:
+            message = await ws.receive_text()
+            answer = await asyncio.to_thread(agent_core.ask_gemini, message)
+            await ws.send_text(answer)
+    except WebSocketDisconnect:
+        print("Client disconnected")
     # 2. בלולאה: קבלו הודעת טקסט מהמשתמש (שהגיעה ממיקרופון או מכפתור)
     # 3. קבלו תשובה ופרופיל מעודכן והעבירו לסוכן ב-agent_core
     # 4. הפיקו שמע ב-Base64 דרך tts_service ושלחו חזרה ללקוח ב-JSON

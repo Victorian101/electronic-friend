@@ -9,6 +9,18 @@ PROFILE_PATH = Path(__file__).resolve().with_name("user_profile.json")
 # המתודה ()resolve. מהמחלקה Path מנרמלת את הנתיב לנתיב של קובץ במחשב (ולא של התוכנה - IDE) למחלקה הנוכחית
 # הפונקציה with_name מחליפה את השם האחרון מהנתיב (שכרגע מצביע למחלקה הנוכחית) בקובץ הרצוי (שהוא ה-json)
 
+PUBLIC_FIELDS = {
+    "name",
+    "city",
+    "health_fund",
+    "preferred_language"
+}
+
+SENSITIVE_FIELDS = {
+    "id_number",
+    "phone"
+}
+
 def load_profile() -> dict:         # הגדרת פונקציה load_profile עם רמז לערך החזרה (מיוצג ע"י החץ) מסוג dict
     """
     Load the user profile from the local JSON file.
@@ -19,7 +31,10 @@ def load_profile() -> dict:         # הגדרת פונקציה load_profile ע�
     """
     if not PROFILE_PATH.exists():   # בדיקה האם הנתיב במשתנה PROFILE_PATH שיצרנו קודם, אכן קיים. התנאי יתקיים אם לא
         default_profile = {         # אם התנאי התקיים ואין נתיב חוקי, נוצר משתנה זמני מסוג dict שבהמשך יישמר בקובץ json
-            "preferred_language": "עברית"
+            "PUBLIC_FIELDS": {
+                "preferred_language": "עברית"
+            },
+            "SENSITIVE_FIELDS": {}       
         }
 
         with open(PROFILE_PATH, "w", encoding="utf-8") as file:
@@ -70,11 +85,20 @@ def update_profile_field(key: str, value: str) -> dict:
     """
     profile = load_profile()        # משתנה ששומר את הפרופיל ממנו מקבלים את המידע על השדות הפומביים והפרטיים
 
-    if "PUBLIC_FIELDS" not in profile:
-        profile["PUBLIC_FIELDS"] = {}
+#    if "PUBLIC_FIELDS" not in profile:
+ #       profile["PUBLIC_FIELDS"] = {}
 
-    profile["PUBLIC_FIELDS"][key] = value
+  #  profile["PUBLIC_FIELDS"][key] = value
 
+    if key in PUBLIC_FIELDS:
+        profile["PUBLIC_FIELDS"][key] = value
+
+    elif key in SENSITIVE_FIELDS:
+        profile["SENSITIVE_FIELDS"][key] = value
+
+    else:
+        raise ValueError("שדה לא מורשה לשמירה")    
+    
     with open(PROFILE_PATH, "w", encoding="utf-8") as file: #החלק הזה נמצא בפונקציה load_profile, הסבר עליו נמצא שם
         json.dump(profile, file,
                   ensure_ascii=False, indent=2)
