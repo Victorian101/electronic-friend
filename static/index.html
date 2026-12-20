@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+
+<head>
+    <meta charset="UTF-8">
+    <title>הידיד האלקטרוני</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 24px;
+            background: #ffffff;
+            color: #111111;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 10px 20px;
+            height: 100vh;
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1 {
+            font-size: 36px;
+            margin: 0 0 6px;
+        }
+
+        button {
+            font-size: 28px;
+            padding: 12px 28px;
+            margin: 6px;
+            border: none;
+            border-radius: 12px;
+            cursor: pointer;
+        }
+
+        #micBtn {
+            display: block;
+            width: 100%;
+            font-size: 32px;
+            padding: 18px;
+            margin: 6px 0;
+            background: #0b4f9c;
+            color: #ffffff;
+        }
+
+        #yesBtn {
+            background: #1b7a1b;
+            color: #ffffff;
+        }
+
+        #noBtn {
+            background: #b00020;
+            color: #ffffff;
+        }
+
+        #chat {
+            flex: 1;
+            overflow-y: auto;
+            border: 2px solid #333333;
+            border-radius: 12px;
+            padding: 12px;
+            margin: 6px 0;
+        }
+
+        #textInput {
+            font-size: 24px;
+            padding: 10px;
+            width: 60%;
+            border: 2px solid #333333;
+            border-radius: 12px;
+        }
+
+        #profileBox {
+            border-top: 3px solid #333333;
+            margin-top: 6px;
+        }
+
+        #profileBox h2 {
+            font-size: 26px;
+            margin: 6px 0;
+        }
+
+        #profileList {
+            margin: 0;
+        }
+    </style>
+
+</head>
+
+<body>
+    <h1>הידיד האלקטרוני</h1>
+
+    <div id="status">מתחבר...</div>
+
+    <div id="chat"></div>
+
+    <button id="micBtn">🎤 לחצו כדי לדבר</button>
+
+    <div>
+        <button id="yesBtn">כן ✓</button>
+        <button id="noBtn">לא ✕</button>
+    </div>
+
+    <div>
+        <input type="text" id="textInput" placeholder="אפשר גם להקליד כאן...">
+        <button id="sendBtn">שלח</button>
+    </div>
+
+    <div id="profileBox">
+        <h2>מה המערכת זוכרת עליך</h2>
+        <ul id="profileList"></ul>
+    </div>
+    <script>
+        // 1. מוצאים את האלמנטים בדף לפי ה-id שלהם
+        const chat = document.getElementById("chat");
+        const statusLine = document.getElementById("status");
+        const micBtn = document.getElementById("micBtn");
+        const yesBtn = document.getElementById("yesBtn");
+        const noBtn = document.getElementById("noBtn");
+        const textInput = document.getElementById("textInput");
+        const sendBtn = document.getElementById("sendBtn");
+        const profileList = document.getElementById("profileList");
+
+        // 2. פונקציה שמוסיפה הודעה לאזור השיחה
+        function addMessage(who, text) {
+            const line = document.createElement("div");
+            if (who === "user") {
+                line.textContent = "אני: " + text;
+            } else {
+                line.textContent = "הידיד: " + text;
+            }
+            chat.appendChild(line);
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        // 3. פונקציה אחת שכל ערוצי הקלט משתמשים בה
+        function sendUserMessage(text) {
+            text = text.trim();
+            if (text === "") {
+                return false;
+            }
+            if (waiting) {
+                statusLine.textContent = "רגע, אני עוד חושב על התשובה הקודמת...";
+                return false;
+            }
+            if (ws === null || ws.readyState !== WebSocket.OPEN) {
+                statusLine.textContent = "אין חיבור לשרת, נסו שוב בעוד רגע";
+                return false;
+            }
+            addMessage("user", text);
+            ws.send(JSON.stringify({ type: "user_message", text: text }));
+            statusLine.textContent = "חושב...";
+            waiting = true;
+            waitingTimer = setTimeout(() => {
+                stopWaiting();
+                statusLine.textContent = "התשובה מתעכבת. אפשר לנסות שוב.";
+            }, 30000);
+            return true;
+        }
+
+        // 4. מחברים את הכפתורים לפונקציה
+        yesBtn.addEventListener("click", () => sendUserMessage("כן"));
+        noBtn.addEventListener("click", () => sendUserMessage("לא"));
+        sendBtn.addEventListener("click", () => {
+            const sent = sendUserMessage(textInput.value);
+            if (sent) {
+                textInput.value = "";
+            }
+        });
+        textInput.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") {
+                sendBtn.click();
+            }
+        });
+
+        // 5. חיבור לשרת
+        let ws = null;
+        let waiting = false;
+        let waitingTimer = null;
+
+        function stopWaiting() {
+            waiting = false;
+            clearTimeout(waitingTimer);
+        }
+
+        function connect() {
+            statusLine.textContent = "מתחבר...";
+            ws = new WebSocket("ws://127.0.0.1:8000/ws");
+
+            ws.onopen = () => {
+                statusLine.textContent = "מחובר. אפשר לדבר.";
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleServerMessage(data);
+            };
+
+            ws.onclose = () => {
+                stopWaiting();
+                statusLine.textContent = "אין חיבור לשרת. מנסה שוב...";
+                setTimeout(connect, 3000);
+            };
+        }
+
+        function handleServerMessage(data) {
+            if (data.type === "agent_response") {
+                stopWaiting();
+                addMessage("agent", data.text);
+                if (data.audio) {
+                    playBase64Audio(data.audio);
+                }
+                if (data.profile) {
+                    showProfile(data.profile);
+                }
+                statusLine.textContent = "מחובר. אפשר לדבר.";
+            } else if (data.type === "error") {
+                stopWaiting();
+                addMessage("agent", data.text);
+                statusLine.textContent = "מחובר. אפשר לדבר.";
+            } else if (data.type === "profile_update") {
+                showProfile(data.profile);
+            }
+        }
+
+        connect();
+
+        // 6. זיהוי דיבור (מהמדריך, סעיף 6.2)
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (!SpeechRecognition) {
+            micBtn.style.display = "none";
+        } else {
+            const recognition = new SpeechRecognition();
+            recognition.lang = "he-IL";
+            recognition.interimResults = false;
+            recognition.maxAlternatives = 1;
+            let listening = false;
+
+            micBtn.addEventListener("click", () => {
+                if (listening) {
+                    recognition.stop();
+                } else {
+                    if (currentAudio !== null) {
+                        currentAudio.pause();
+                    }
+                    recognition.start();
+                }
+            });
+
+            recognition.onstart = () => {
+                listening = true;
+                micBtn.textContent = "🔴 מקשיב כעת...";
+            };
+
+            recognition.onresult = (event) => {
+                const transcript = event.results[0][0].transcript;
+                console.log("זוהה:", transcript);
+                sendUserMessage(transcript);
+            };
+
+            recognition.onerror = (event) => {
+                if (event.error === "no-speech") {
+                    statusLine.textContent = "לא שמעתי. לחצו שוב ונסו לדבר.";
+                } else if (event.error === "not-allowed") {
+                    statusLine.textContent = "צריך לאשר את המיקרופון בשורת הכתובת.";
+                } else {
+                    statusLine.textContent = "הייתה בעיה במיקרופון. נסו שוב.";
+                }
+            };
+
+            recognition.onend = () => {
+                listening = false;
+                micBtn.textContent = "🎤 לחצו כדי לדבר";
+            };
+        }
+        // 7. השמעת קול (מהמדריך, סעיף 6.2)
+        let currentAudio = null;
+
+        function playBase64Audio(base64Data) {
+            if (currentAudio !== null) {
+                currentAudio.pause();
+            }
+            currentAudio = new Audio("data:audio/mp3;base64," + base64Data);
+            currentAudio.play().catch(() => {
+                statusLine.textContent = "לחצו על כפתור כלשהו כדי לשמוע את התשובה";
+            });
+        }
+
+        // 8. תיבת "מה המערכת זוכרת עליך"
+        const FIELD_NAMES = {
+            name: "שם",
+            city: "עיר מגורים",
+            health_fund: "קופת חולים",
+            preferred_language: "שפה מועדפת"
+        };
+        const SENSITIVE_FIELDS = ["id_number", "phone", "password"];
+
+        function showProfile(profile) {
+            profileList.innerHTML = "";
+            for (const key in profile) {
+                const value = profile[key];
+                if (SENSITIVE_FIELDS.includes(key) || value === "SAVED_LOCALLY" || value === "שמור מקומית") {
+                    continue;
+                }
+                const label = FIELD_NAMES[key] || key;
+                const item = document.createElement("li");
+                item.textContent = label + ": " + value;
+                profileList.appendChild(item);
+            }
+        }
+    </script>
+</body>
+
+</html>
