@@ -13,6 +13,9 @@ if sys.platform == "win32":
     app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
+
+
+
 @app.get("/")
 async def index():
     return FileResponse("static/index.html")
@@ -21,11 +24,24 @@ async def index():
 async def websocket_endpoint(ws: WebSocket):
     await ws.accept()
     # 1. שלחו ללקוח את מצב הפרופיל ההתחלתי להצגה על המסך
+
+    await ws.send_json({
+    "type": "profile_update",
+    "profile": agent_core.get_profile_summary()
+    })
     try:
         while True:
-            message = await ws.receive_text()
+            data = await ws.receive_json()
+            message = data["text"]
+
             answer = await asyncio.to_thread(agent_core.ask_gemini, message)
-            await ws.send_text(answer)
+
+            await ws.send_json({
+                "type": "agent_response",
+                "text": answer,
+                "audio": None,
+                "profile": agent_core.get_profile_summary()
+            })
     except WebSocketDisconnect:
         print("Client disconnected")
     # 2. בלולאה: קבלו הודעת טקסט מהמשתמש (שהגיעה ממיקרופון או מכפתור)
