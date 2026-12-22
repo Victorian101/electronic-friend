@@ -62,9 +62,9 @@ def get_safe_profile_summary() -> dict:     # הגדרת פונקציה להחז
     profile = load_profile()                # משתנה ששומר את הפרופיל ממנו מקבלים את המידע על השדות הפומביים והפרטיים
     safe_profile = {}                       # המילון שיחזיק ויחזיר רק את המידע מהשדות הפומביים
 
-    for key, value in profile.get("PUBLIC_FIELDS", {}).items(): # לולאה העוברת על כל אחד מזוגות המידע שנמצאים ב-PUBLIC_FIELDS
-        safe_profile[key] = value                               # ומכניסה אותם למשתנה הזמני safe_profile
-
+    for key, value in profile.get("PUBLIC_FIELDS", {}).items():
+        if key in PUBLIC_FIELDS:
+            safe_profile[key] = value
     for key in profile.get("SENSITIVE_FIELDS", {}): # לולאה העוברת על המידע ששמור במשתנה profile שהתקבל מקובץ ה-json ומקוטלג בשדות החסויים
         safe_profile[key] = "שמור מקומית"           # לכל מפתח מהשדות החסויים מתווסף ברירת מחדל "שמור מקומית" כדי לא לחשוף מידע רגיש
 
